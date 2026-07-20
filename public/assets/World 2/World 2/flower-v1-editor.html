@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grass V1 Editor - Ghibli Style</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+
+    body {
+      margin: 0;
+      overflow: hidden;
+      background-color: #f0f4f8;
+      font-family: 'Inter', sans-serif;
+      color: #334155;
+      user-select: none;
+    }
+    #canvas-container {
+      width: calc(100vw - 360px);
+      height: 100vh;
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
+    #fps-overlay {
+      position: absolute;
+      top: 24px;
+      left: calc((100vw - 360px) / 2);
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.3);
+      color: white;
+      padding: 6px 16px;
+      border-radius: 20px;
+      font-weight: 600;
+      font-size: 12px;
+      letter-spacing: 1px;
+      z-index: 100;
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    #sidebar {
+      position: absolute;
+      right: 0;
+      top: 0;
+      width: 360px;
+      height: 100vh;
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(12px);
+      border-left: 1px solid rgba(255, 255, 255, 0.3);
+      z-index: 10;
+      box-sizing: border-box;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+      box-shadow: -5px 0 25px rgba(0, 0, 0, 0.05);
+    }
+    h2 {
+      margin-top: 0;
+      font-size: 18px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding-bottom: 12px;
+      color: #0f172a;
+      border-bottom: 2px solid #e2e8f0;
+    }
+    .panel {
+      background: #ffffff;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    h2, #stats-box, #reset-btn {
+      flex-shrink: 0;
+    }
+    .panel-header {
+      padding: 12px 16px;
+      background: #f8fafc;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #e2e8f0;
+      color: #475569;
+    }
+    .panel-header:hover {
+      background: #f1f5f9;
+    }
+    .panel-content {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .panel-header span:last-child {
+      transition: transform 0.2s;
+    }
+    .collapsed .panel-header span:last-child {
+      transform: rotate(-90deg);
+    }
+    .collapsed .panel-content {
+      display: none;
+    }
+    .control-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    label {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: #64748b;
+      letter-spacing: 0.5px;
+      font-weight: 600;
+    }
+    .val-display {
+      font-size: 12px;
+      color: #3b82f6;
+      font-weight: 600;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #e2e8f0;
+      outline: none;
+      border-radius: 3px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      background: #3b82f6;
+      cursor: pointer;
+      border-radius: 50%;
+      box-shadow: 0 2px 4px rgba(59, 130, 246, 0.4);
+      transition: transform 0.1s;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.1);
+    }
+    select, button, input[type="color"] {
+      background-color: #f8fafc;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      padding: 8px 12px;
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      outline: none;
+      cursor: pointer;
+      border-radius: 6px;
+      width: 100%;
+      box-sizing: border-box;
+      transition: all 0.2s ease;
+    }
+    input[type="color"] {
+      height: 38px;
+      padding: 2px;
+    }
+    select:focus, button:focus {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+    }
+    button {
+      background: #3b82f6;
+      color: white;
+      border: none;
+    }
+    button:hover {
+      background: #2563eb;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 6px rgba(37, 99, 235, 0.2);
+    }
+    .preset-container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .preset-btn {
+      background: #f1f5f9;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+      font-size: 11px;
+      padding: 6px;
+    }
+    .preset-btn:hover {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    #stats-box {
+      font-size: 11px;
+      color: #64748b;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: #f8fafc;
+      padding: 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+    }
+    .color-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .color-toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #f8fafc;
+      padding: 4px;
+      border-radius: 4px;
+      border: 1px solid #e2e8f0;
+    }
+    .color-toggle-row input[type="checkbox"] {
+      margin: 0;
+    }
+    .color-toggle-row input[type="color"] {
+      height: 24px;
+      padding: 0;
+      border: none;
+      border-radius: 2px;
+    }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.185.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.185.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="fps-overlay">-- FPS</div>
+  <div id="canvas-container"></div>
+  <div id="sidebar">
+    <h2>Flower Generator</h2>
+
+    <!-- GLOBAL SETTINGS -->
+    <div class="panel">
+      <div class="panel-header" onclick="this.parentElement.classList.toggle('collapsed')">
+        <span>Global Settings</span>
+        <span>▼</span>
+      </div>
+      <div class="panel-content">
+        <div>
+          <div class="control-row">
+            <label for="random-seed">Random Seed</label>
+            <span id="random-seed-val" class="val-display">12345</span>
+          </div>
+          <input type="range" id="random-seed" min="1" max="99999" step="1" value="12345">
+        </div>
+        <div>
+          <div class="control-row">
+            <label for="spread-radius">Spread Radius</label>
+            <span id="spread-radius-val" class="val-display">50</span>
+          </div>
+          <input type="range" id="spread-radius" min="5" max="150" step="1" value="50">
+        </div>
+        <div>
+          <label for="ground-color">Ground Color</label>
+          <input type="color" id="ground-color" value="#4b8529">
+        </div>
+        <div>
+          <label for="ground-variation-color">Ground Variation Color</label>
+          <input type="color" id="ground-variation-color" value="#2c5e26">
+        </div>
+        <div>
+          <div class="control-row">
+            <label for="color-noise-scale">Ground Color Patch Size</label>
+            <span id="color-noise-scale-val" class="val-display">0.05</span>
+          </div>
+          <input type="range" id="color-noise-scale" min="0.01" max="0.5" step="0.01" value="0.05">
+        </div>
+      </div>
+    </div>
+    <!-- FLOWER SETTINGS -->
+    <div class="panel">
+      <div class="panel-header" onclick="this.parentElement.classList.toggle('collapsed')">
+        <span>Flower Settings</span>
+        <span>▼</span>
+      </div>
+      <div class="panel-content">
+        <div>
+          <label for="flower-texture-select">Flower Texture</label>
+          <select id="flower-texture-select">
+            <option value="none">None (Disabled)</option>
+            <option value="threex.grass/images/flowers01.png" selected>Flowers 1</option>
+            <option value="threex.grass/images/flowers02.png">Flowers 2</option>
+            <option value="mixed">Mixed (Flowers 1 & 2)</option>
+          </select>
+        </div>
+        <div>
+          <div class="control-row">
+            <label for="flower-count">Flower Count</label>
+            <span id="flower-count-val" class="val-display">15000</span>
+          </div>
+          <input type="range" id="flower-count" min="0" max="100000" step="1000" value="15000">
+        </div>
+        <div>
+          <div class="control-row">
+            <label for="flower-width">Flower Width</label>
+            <span id="flower-width-val" class="val-display">0.6</span>
+          </div>
+          <input type="range" id="flower-width" min="0.1" max="3.0" step="0.1" value="0.6">
+        </div>
+        <div>
+          <div class="control-row">
+            <label for="flower-height">Flower Height</label>
+            <span id="flower-height-val" class="val-display">0.8</span>
+          </div>
+          <input type="range" id="flower-height" min="0.1" max="3.0" step="0.1" value="0.8">
+        </div>
+
+        <label style="margin-top:8px;">Flower Color Varieties</label>
+        <div class="color-grid">
+          <div class="color-toggle-row">
+            <input type="checkbox" id="flower-color-1-en" checked>
+            <input type="color" id="flower-color-1" value="#ffffff">
+          </div>
+          <div class="color-toggle-row">
+            <input type="checkbox" id="flower-color-2-en" checked>
+            <input type="color" id="flower-color-2" value="#ff2222">
+          </div>
+          <div class="color-toggle-row">
+            <input type="checkbox" id="flower-color-3-en" checked>
+            <input type="color" id="flower-color-3" value="#aa22ff">
+          </div>
+          <div class="color-toggle-row">
+            <input type="checkbox" id="flower-color-4-en" checked>
+            <input type="color" id="flower-color-4" value="#ffff22">
+          </div>
+          <div class="color-toggle-row">
+            <input type="checkbox" id="flower-color-5-en" checked>
+            <input type="color" id="flower-color-5" value="#ff66aa">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header" onclick="this.parentElement.classList.toggle('collapsed')">
+        <span>Global Wind</span>
+        <span>▼</span>
+      </div>
+      <div class="panel-content">
+        <div>
+          <div class="control-row">
+            <label for="wind-speed">Wind Speed</label>
+            <span id="wind-speed-val" class="val-display">2.5</span>
+          </div>
+          <input type="range" id="wind-speed" min="0.0" max="6.0" step="0.1" value="2.5">
+        </div>
+        <div>
+          <div class="control-row">
+            <label for="wind-strength">Wind Strength</label>
+            <span id="wind-strength-val" class="val-display">1.0</span>
+          </div>
+          <input type="range" id="wind-strength" min="0.0" max="3.0" step="0.1" value="1.0">
+        </div>
+      </div>
+    </div>
+
+    <div id="stats-box">
+      <div id="stat-triangles">Triangles: 0</div>
+      <div id="stat-vertices">Vertices: 0</div>
+      <div id="stat-instances">Instances: 0</div>
+      <div id="stat-fps">FPS: --</div>
+    </div>
+
+    <button id="reset-btn">Reset Defaults</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { createGrassTufts } from './threex.grass/threex.grass.js';
+
+    // --- RANDOM SEED GENERATOR ---
+    let currentSeed = 12345;
+    function seededRandom() {
+      let x = Math.sin(currentSeed++) * 10000;
+      return x - Math.floor(x);
+    }
+
+    // --- SIMPLE NOISE FUNCTION ---
+    function hash(x, y) {
+      let h = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453123;
+      return h - Math.floor(h);
+    }
+    
+    function noise(x, y) {
+      const ix = Math.floor(x);
+      const iy = Math.floor(y);
+      const fx = x - ix;
+      const fy = y - iy;
+      
+      const ux = fx * fx * (3.0 - 2.0 * fx);
+      const uy = fy * fy * (3.0 - 2.0 * fy);
+      
+      const a = hash(ix, iy);
+      const b = hash(ix + 1, iy);
+      const c = hash(ix, iy + 1);
+      const d = hash(ix + 1, iy + 1);
+      
+      return a * (1 - ux) * (1 - uy) + b * ux * (1 - uy) + c * (1 - ux) * uy + d * ux * uy;
+    }
+
+    // --- SETUP SCENE, CAMERA, RENDERER ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x3ea7f2); // Vibrant Ghibli Sky
+    scene.fog = new THREE.FogExp2(0x3ea7f2, 0.003);
+
+    const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+    camera.position.set(0, 10, 40);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.maxPolarAngle = Math.PI / 2 - 0.05; 
+    controls.minDistance = 2;
+    controls.maxDistance = 150;
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+    scene.add(ambientLight);
+    
+    const dirLight = new THREE.DirectionalLight(0xfffff0, 1.2);
+    dirLight.position.set(20, 50, 20);
+    scene.add(dirLight);
+    const globalLightDir = new THREE.Vector3(20, 50, 20).normalize();
+
+    const groundGeo = new THREE.PlaneGeometry(500, 500);
+    const groundMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uRootColor: { value: new THREE.Color('#2c5e26') },
+        uVariationRootColor: { value: new THREE.Color('#1c4021') },
+        uColorNoiseScale: { value: 0.05 },
+        uLightDir: { value: globalLightDir }
+      },
+      vertexShader: `
+        varying vec3 vWorldPosition;
+        varying vec3 vNormal;
+        void main() {
+          vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+          vWorldPosition = worldPosition.xyz;
+          // Transform normal to WORLD space (not view space) to match the light direction
+          vNormal = normalize((modelMatrix * vec4(normal, 0.0)).xyz);
+          gl_Position = projectionMatrix * viewMatrix * worldPosition;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uRootColor;
+        uniform vec3 uVariationRootColor;
+        uniform float uColorNoiseScale;
+        uniform vec3 uLightDir;
+        
+        varying vec3 vWorldPosition;
+        varying vec3 vNormal;
+
+        float hash(vec2 p) {
+            return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+        }
+        float noise(vec2 p) {
+            vec2 i = floor(p);
+            vec2 f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+                       mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+
+        void main() {
+            float n = noise(vWorldPosition.xz * uColorNoiseScale);
+            vec3 color = mix(uRootColor, uVariationRootColor, n);
+
+            float diffuse = max(0.0, dot(vNormal, normalize(uLightDir)));
+            float lightBands = smoothstep(0.4, 0.5, diffuse) * 0.4 + smoothstep(0.8, 0.9, diffuse) * 0.6;
+            
+            vec3 shadowTint = vec3(0.35, 0.55, 0.65);
+            vec3 shadowColor = color * shadowTint;
+            color = mix(shadowColor, color, lightBands);
+            
+            gl_FragColor = vec4(color, 1.0);
+        }
+      `
+    });
+    const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+    groundMesh.rotation.x = -Math.PI / 2;
+    scene.add(groundMesh);
+
+    let grassGroup = new THREE.Group();
+    scene.add(grassGroup);
+
+    // --- DOM CONTROLS ---
+    // --- DOM CONTROLS ---
+    const controlsConfig = {
+      spread: { el: document.getElementById('spread-radius'), val: document.getElementById('spread-radius-val') },
+      groundColor: { el: document.getElementById('ground-color') },
+      groundVariationColor: { el: document.getElementById('ground-variation-color') },
+      colorNoiseScale: { el: document.getElementById('color-noise-scale'), val: document.getElementById('color-noise-scale-val') },
+
+      flowerTexture: { el: document.getElementById('flower-texture-select') },
+      flowerCount: { el: document.getElementById('flower-count'), val: document.getElementById('flower-count-val') },
+      flowerWidth: { el: document.getElementById('flower-width'), val: document.getElementById('flower-width-val') },
+      flowerHeight: { el: document.getElementById('flower-height'), val: document.getElementById('flower-height-val') },
+      
+      windSpeed: { el: document.getElementById('wind-speed'), val: document.getElementById('wind-speed-val') },
+      windStrength: { el: document.getElementById('wind-strength'), val: document.getElementById('wind-strength-val') },
+      seed: { el: document.getElementById('random-seed'), val: document.getElementById('random-seed-val') }
+    };
+
+    function updateFlowers() {
+      // Clear previous instances
+      while(grassGroup.children.length > 0){
+        const mesh = grassGroup.children[0];
+        grassGroup.remove(mesh);
+        if (mesh.geometry) mesh.geometry.dispose();
+        if (mesh.material) mesh.material.dispose();
+      }
+
+      currentSeed = parseInt(document.getElementById('random-seed').value);
+
+      const spread = parseFloat(controlsConfig.spread.el.value);
+      const colorNoiseScale = parseFloat(controlsConfig.colorNoiseScale.el.value);
+      
+      const flowerTextureUrl = controlsConfig.flowerTexture.el.value;
+      const flowerCount = parseInt(controlsConfig.flowerCount.el.value);
+      const flowerWidth = parseFloat(controlsConfig.flowerWidth.el.value);
+      const flowerHeight = parseFloat(controlsConfig.flowerHeight.el.value);
+
+      const CHUNK_SIZE = 20;
+      function bucketPositions(positions) {
+          const chunks = {};
+          positions.forEach(p => {
+              const cx = Math.floor(p.x / CHUNK_SIZE);
+              const cz = Math.floor(p.z / CHUNK_SIZE);
+              const key = `${cx},${cz}`;
+              if (!chunks[key]) chunks[key] = { center: new THREE.Vector3((cx + 0.5) * CHUNK_SIZE, 0, (cz + 0.5) * CHUNK_SIZE), positions: [] };
+              chunks[key].positions.push(p);
+          });
+          return chunks;
+      }
+
+      // Update Ground Shader
+      const rootColor = controlsConfig.groundColor.el.value;
+      const variationRootColor = controlsConfig.groundVariationColor.el.value;
+      groundMat.uniforms.uRootColor.value.set(rootColor);
+      groundMat.uniforms.uVariationRootColor.value.set(variationRootColor);
+      groundMat.uniforms.uColorNoiseScale.value = colorNoiseScale;
+
+      // Build Flowers
+      if (flowerTextureUrl !== "none" && flowerCount > 0) {
+        const activeColors = [];
+        for (let i = 1; i <= 5; i++) {
+          if (document.getElementById(`flower-color-${i}-en`).checked) {
+            activeColors.push(document.getElementById(`flower-color-${i}`).value);
+          }
+        }
+
+        if (activeColors.length > 0) {
+          const rawFlowerPositions = [];
+          for (let i = 0; i < flowerCount; i++) {
+             const r = Math.sqrt(seededRandom()) * spread;
+             const theta = seededRandom() * Math.PI * 2;
+             const x = Math.cos(theta) * r;
+             const z = Math.sin(theta) * r;
+             rawFlowerPositions.push(new THREE.Vector3(x, 0, z));
+          }
+          
+          // Split positions among the active colors
+          const colorBuckets = activeColors.map(() => []);
+          for (let i = 0; i < rawFlowerPositions.length; i++) {
+             const bucketIndex = Math.floor(seededRandom() * activeColors.length);
+             colorBuckets[bucketIndex].push(rawFlowerPositions[i]);
+          }
+          
+          // Build an InstancedMesh for each color bucket
+          colorBuckets.forEach((positions, idx) => {
+             if (positions.length === 0) return;
+             const fColor = activeColors[idx];
+             
+             if (flowerTextureUrl === 'mixed') {
+                 const pos1 = [];
+                 const pos2 = [];
+                 positions.forEach(p => {
+                     if (seededRandom() > 0.5) pos1.push(p);
+                     else pos2.push(p);
+                 });
+                 if (pos1.length > 0) {
+                     const chunks1 = bucketPositions(pos1);
+                     Object.values(chunks1).forEach(chunk => {
+                         const m = createGrassTufts(chunk.positions, {
+                            width: flowerWidth, height: flowerHeight,
+                            rootColor: fColor, tipColor: fColor,
+                            variationRootColor: fColor, variationTipColor: fColor,
+                            textureUrl: 'threex.grass/images/flowers01.png',
+                            colorBlend: 0.8, colorNoiseScale: colorNoiseScale, lightDir: globalLightDir, isFlower: true
+                         });
+                         m.boundingSphere = new THREE.Sphere(chunk.center, CHUNK_SIZE * 1.5);
+                         grassGroup.add(m);
+                     });
+                 }
+                 if (pos2.length > 0) {
+                     const chunks2 = bucketPositions(pos2);
+                     Object.values(chunks2).forEach(chunk => {
+                         const m = createGrassTufts(chunk.positions, {
+                            width: flowerWidth, height: flowerHeight,
+                            rootColor: fColor, tipColor: fColor,
+                            variationRootColor: fColor, variationTipColor: fColor,
+                            textureUrl: 'threex.grass/images/flowers02.png',
+                            colorBlend: 0.8, colorNoiseScale: colorNoiseScale, lightDir: globalLightDir, isFlower: true
+                         });
+                         m.boundingSphere = new THREE.Sphere(chunk.center, CHUNK_SIZE * 1.5);
+                         grassGroup.add(m);
+                     });
+                 }
+             } else {
+                 const chunks3 = bucketPositions(positions);
+                 Object.values(chunks3).forEach(chunk => {
+                     const flowerMesh = createGrassTufts(chunk.positions, {
+                        width: flowerWidth, height: flowerHeight,
+                        rootColor: fColor, tipColor: fColor,
+                        variationRootColor: fColor, variationTipColor: fColor,
+                        textureUrl: flowerTextureUrl,
+                        colorBlend: 0.8, colorNoiseScale: colorNoiseScale, lightDir: globalLightDir, isFlower: true
+                     });
+                     flowerMesh.boundingSphere = new THREE.Sphere(chunk.center, CHUNK_SIZE * 1.5);
+                     grassGroup.add(flowerMesh);
+                 });
+             }
+          });
+        }
+      }
+
+      updateWind();
+      updateStats();
+    }
+    
+    function updateWind() {
+      const speed = parseFloat(controlsConfig.windSpeed.el.value);
+      const strength = parseFloat(controlsConfig.windStrength.el.value);
+      grassGroup.children.forEach(mesh => {
+        if (mesh.material && mesh.material.uniforms) {
+            mesh.material.uniforms.uWindSpeed.value = speed;
+            mesh.material.uniforms.uWindStrength.value = strength;
+        }
+      });
+    }
+
+    // --- PRESET SYSTEM (Removed) ---
+
+    function updateStats() {
+      let trianglesCount = 0;
+      let verticesCount = 0;
+      let instancesCount = 0;
+      
+      grassGroup.children.forEach(mesh => {
+        if (mesh.visible) {
+          const geom = mesh.geometry;
+          const vCount = geom.attributes.position ? geom.attributes.position.count : 0;
+          const tCount = geom.index ? geom.index.count / 3 : vCount / 3;
+          verticesCount += vCount * mesh.count;
+          trianglesCount += tCount * mesh.count;
+          instancesCount += mesh.count;
+        }
+      });
+
+      document.getElementById('stat-triangles').textContent = `Base Triangles: ${Math.round(trianglesCount)}`;
+      document.getElementById('stat-vertices').textContent = `Base Vertices: ${verticesCount}`;
+      document.getElementById('stat-instances').textContent = `Total Instances: ${instancesCount}`;
+    }
+
+    // --- EVENT LISTENERS ---
+    Object.values(controlsConfig).forEach(cfg => {
+      if (!cfg.el) return;
+      cfg.el.addEventListener('input', () => {
+        if (cfg.val) cfg.val.textContent = cfg.el.value;
+        updateFlowers();
+      });
+    });
+
+    for (let i = 1; i <= 5; i++) {
+        document.getElementById(`flower-color-${i}-en`).addEventListener('change', updateFlowers);
+        document.getElementById(`flower-color-${i}`).addEventListener('input', updateFlowers);
+    }
+
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      controlsConfig.seed.el.value = 12345;
+      controlsConfig.spread.el.value = 50;
+      controlsConfig.groundColor.el.value = '#4b8529';
+      controlsConfig.groundVariationColor.el.value = '#2c5e26';
+      controlsConfig.colorNoiseScale.el.value = 0.05;
+      controlsConfig.flowerTexture.el.value = 'threex.grass/images/flowers01.png';
+      controlsConfig.flowerCount.el.value = 15000;
+      controlsConfig.flowerWidth.el.value = 0.6;
+      controlsConfig.flowerHeight.el.value = 0.8;
+      controlsConfig.windSpeed.el.value = 2.5;
+      controlsConfig.windStrength.el.value = 1.0;
+
+      Object.values(controlsConfig).forEach(cfg => {
+        if (cfg.val) cfg.val.textContent = cfg.el.value;
+      });
+      
+      for (let i = 1; i <= 5; i++) {
+          document.getElementById(`flower-color-${i}-en`).checked = true;
+      }
+      
+      updateFlowers();
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+
+    // --- INIT ---
+    Object.values(controlsConfig).forEach(cfg => {
+        if (cfg.val) cfg.val.textContent = cfg.el.value;
+    });
+    updateFlowers();
+
+    const clock = new THREE.Clock();
+    let frameCount = 0;
+    let lastFpsTime = 0;
+    const statFps = document.getElementById('stat-fps');
+    const overlayFps = document.getElementById('fps-overlay');
+
+    const LOD_RADIUS = 400; // Increased culling distance
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const time = clock.getElapsedTime();
+      grassGroup.children.forEach(mesh => {
+        // LOD Check
+        if (mesh.boundingSphere) {
+            const dist = camera.position.distanceTo(mesh.boundingSphere.center);
+            mesh.visible = dist < LOD_RADIUS;
+        }
+        
+        if (mesh.visible && mesh.material && mesh.material.uniforms) {
+          mesh.material.uniforms.uTime.value = time;
+        }
+      });
+
+      frameCount++;
+      const now = (performance || Date).now();
+      if (now - lastFpsTime >= 1000) {
+        const fpsStr = `${Math.round((frameCount * 1000) / (now - lastFpsTime))} FPS`;
+        statFps.textContent = `FPS: ${fpsStr}`;
+        overlayFps.textContent = fpsStr;
+        frameCount = 0;
+        lastFpsTime = now;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>

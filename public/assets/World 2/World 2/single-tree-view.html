@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tree Preset Viewer - Procedural Sandbox</title>
+  <style>
+    :root {
+      --bg-color: #0f172a;
+      --panel-bg: rgba(30, 41, 59, 0.7);
+      --border-color: rgba(255, 255, 255, 0.1);
+      --accent-color: #10b981;
+      --text-color: #f8fafc;
+    }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background-color: var(--bg-color);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: var(--text-color);
+      user-select: none;
+    }
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
+    #sidebar {
+      position: absolute;
+      left: 20px;
+      top: 20px;
+      bottom: 20px;
+      width: 320px;
+      background: var(--panel-bg);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      z-index: 10;
+      box-sizing: border-box;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+    }
+    h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--accent-color);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 10px;
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    label {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: #94a3b8;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+    select, button {
+      background-color: rgba(15, 23, 42, 0.6);
+      color: var(--text-color);
+      border: 1px solid var(--border-color);
+      padding: 10px 14px;
+      font-size: 13px;
+      outline: none;
+      cursor: pointer;
+      border-radius: 8px;
+      width: 100%;
+      box-sizing: border-box;
+      transition: all 0.2s ease;
+    }
+    select:focus, button:focus {
+      border-color: var(--accent-color);
+    }
+    button:hover {
+      background-color: rgba(15, 23, 42, 0.8);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+    button.active {
+      background-color: var(--accent-color);
+      color: #0f172a;
+      border-color: var(--accent-color);
+      font-weight: 600;
+    }
+    #stats-box {
+      font-size: 11px;
+      color: #94a3b8;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.4);
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+    }
+    #preset-desc {
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.5;
+      margin-top: auto;
+      background: rgba(15, 23, 42, 0.3);
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+    }
+    .back-link {
+      color: #94a3b8;
+      text-decoration: none;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+    .back-link:hover {
+      color: var(--accent-color);
+    }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.185.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.185.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="sidebar">
+    <a href="game.html?terrain=ghibli" class="back-link">← Back to flight simulator</a>
+    <h2>Tree Model Viewer</h2>
+
+    <div class="control-group">
+      <label for="species-select">Filter Species</label>
+      <select id="species-select">
+        <option value="windswept_pine">Windswept Pine</option>
+        <option value="birch">Birch</option>
+        <option value="oak">Oak</option>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <label for="preset-select">Select GLB Model</label>
+      <select id="preset-select">
+        <!-- Filled programmatically -->
+      </select>
+    </div>
+
+    <div class="control-group">
+      <label>Wind Animation</label>
+      <button id="wind-toggle" class="active">WIND: ON</button>
+    </div>
+
+    <div class="control-group">
+      <label>Wireframe Mode</label>
+      <button id="wireframe-toggle">WIREFRAME: OFF</button>
+    </div>
+
+    <div id="stats-box">
+      <div id="stat-triangles">Triangles: 0</div>
+      <div id="stat-vertices">Vertices: 0</div>
+      <div id="stat-model">Model: -</div>
+    </div>
+
+    <div id="preset-desc">
+      This viewer displays the pregenerated, optimized 3D models directly loaded from <code>C:\\Users\\macie\\OneDrive\\Desktop\\Procedural\\Trees\\Opt</code>.
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+
+    // --- MODEL DATA REGISTRY ---
+    const modelsRegistry = {
+      windswept_pine: [
+        'tree_mesh_windswept_pine_388683-Optimized.glb',
+        'tree_mesh_windswept_pine_388689-Optimized.glb',
+        'tree_mesh_windswept_pine_388691-Optimized.glb',
+        'tree_mesh_windswept_pine_388753-Optimized.glb',
+        'tree_mesh_windswept_pine_388757-Optimized.glb',
+        'tree_mesh_windswept_pine_556765-Optimized.glb'
+      ],
+      birch: [
+        'tree_mesh_birch_388675-Optimized.glb',
+        'tree_mesh_birch_388681-Optimized.glb',
+        'tree_mesh_birch_388683-Optimized.glb',
+        'tree_mesh_birch_485537-Optimized.glb',
+        'tree_mesh_birch_485544-Optimized.glb',
+        'tree_mesh_birch_485546-Optimized.glb',
+        'tree_mesh_birch_485547-Optimized.glb'
+      ],
+      oak: [
+        'tree_mesh_oak_485530-Optimized.glb',
+        'tree_mesh_oak_485531-Optimized.glb',
+        'tree_mesh_oak_485533-Optimized.glb',
+        'tree_mesh_oak_485534-Optimized.glb'
+      ]
+    };
+
+    // --- SETUP SCENE, CAMERA, RENDERER ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0f19);
+
+    const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+    camera.position.set(0, 4, 10);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.maxPolarAngle = Math.PI / 2 - 0.02;
+    controls.minDistance = 2;
+    controls.maxDistance = 30;
+    controls.target.set(0, 3, 0);
+
+    // --- LIGHTS ---
+    const dirLight = new THREE.DirectionalLight(0xfff8ee, 1.2);
+    dirLight.position.set(5, 10, 5);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    scene.add(dirLight);
+
+    const ambientLight = new THREE.AmbientLight(0x334155, 0.6);
+    scene.add(ambientLight);
+
+    // --- GRID FLOOR ---
+    const grid = new THREE.GridHelper(20, 20, 0x1e293b, 0x1e293b);
+    grid.position.y = 0;
+    scene.add(grid);
+
+    // --- MODEL HOUSING ---
+    let activeScene = null;
+    let windEnabled = true;
+    let wireframeEnabled = false;
+
+    // --- SHADER GRADIENT MAP & TOON MATERIALS ---
+    const format = THREE.RedFormat;
+    const colors = new Uint8Array([0, 80, 160, 255]);
+    const gradientMap = new THREE.DataTexture(colors, colors.length, 1, format);
+    gradientMap.needsUpdate = true;
+
+    const gltfLoader = new GLTFLoader();
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
+    gltfLoader.setDRACOLoader(dracoLoader);
+
+    // --- SCENE INITIALIZATION & EVENT LINKAGE ---
+    const presetSelect = document.getElementById('preset-select');
+    const speciesSelect = document.getElementById('species-select');
+    const windToggle = document.getElementById('wind-toggle');
+    const wireframeToggle = document.getElementById('wireframe-toggle');
+    
+    const statTriangles = document.getElementById('stat-triangles');
+    const statVertices = document.getElementById('stat-vertices');
+    const statModel = document.getElementById('stat-model');
+
+    function populatePresets() {
+        presetSelect.innerHTML = '';
+        const species = speciesSelect.value;
+        const list = modelsRegistry[species] || [];
+
+        list.forEach((modelName) => {
+            const opt = document.createElement('option');
+            opt.value = modelName;
+            opt.textContent = modelName.replace('tree_mesh_', '').replace('-Optimized.glb', '');
+            presetSelect.appendChild(opt);
+        });
+        
+        loadActiveModel();
+    }
+
+    function loadActiveModel() {
+        if (activeScene) {
+            scene.remove(activeScene);
+            // Traverse and clean up
+            activeScene.traverse((child) => {
+                if (child.isMesh) {
+                    child.geometry.dispose();
+                }
+            });
+            activeScene = null;
+        }
+
+        const modelName = presetSelect.value;
+        if (!modelName) return;
+
+        gltfLoader.load(modelName, (gltf) => {
+            activeScene = gltf.scene;
+            
+            let totalTriangles = 0;
+            let totalVertices = 0;
+
+            activeScene.traverse((child) => {
+                if (child.isMesh) {
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                    
+                    // Apply custom Ghibli toon shading matching the flight engine
+                    const originalColor = child.material && child.material.color ? child.material.color.clone() : new THREE.Color(0xffffff);
+                    child.material = new THREE.MeshToonMaterial({
+                        color: originalColor,
+                        gradientMap: gradientMap,
+                        side: THREE.DoubleSide,
+                        wireframe: wireframeEnabled
+                    });
+
+                    const geom = child.geometry;
+                    totalVertices += geom.attributes.position.count;
+                    if (geom.index) {
+                        totalTriangles += geom.index.count / 3;
+                    } else {
+                        totalTriangles += geom.attributes.position.count / 3;
+                    }
+                }
+            });
+
+            scene.add(activeScene);
+
+            // Update stats card
+            statTriangles.textContent = `Triangles: ${Math.round(totalTriangles).toLocaleString()}`;
+            statVertices.textContent = `Vertices: ${totalVertices.toLocaleString()}`;
+            statModel.textContent = `Model: ${modelName.substring(0, 30)}`;
+        }, undefined, (err) => {
+            console.error('Failed to load GLB model:', modelName, err);
+        });
+    }
+
+    speciesSelect.onchange = populatePresets;
+    presetSelect.onchange = loadActiveModel;
+
+    windToggle.onclick = () => {
+        windEnabled = !windEnabled;
+        windToggle.className = windEnabled ? 'active' : '';
+        windToggle.textContent = windEnabled ? 'WIND: ON' : 'WIND: OFF';
+    };
+
+    wireframeToggle.onclick = () => {
+        wireframeEnabled = !wireframeEnabled;
+        wireframeToggle.className = wireframeEnabled ? 'active' : '';
+        wireframeToggle.textContent = wireframeEnabled ? 'WIREFRAME: ON' : 'WIREFRAME: OFF';
+        if (activeScene) {
+            activeScene.traverse((child) => {
+                if (child.isMesh && child.material) {
+                    child.material.wireframe = wireframeEnabled;
+                }
+            });
+        }
+    };
+
+    // Initialize list
+    populatePresets();
+
+    // --- ANIMATION LOOP ---
+    const clock = new THREE.Clock();
+    function animate() {
+        requestAnimationFrame(animate);
+        
+        const delta = clock.getDelta();
+        const time = clock.getElapsedTime();
+        
+        if (activeScene) {
+            // Apply a simple rotation to display the model beautifully
+            activeScene.rotation.y += delta * 0.15;
+            
+            if (windEnabled) {
+                const swaySpeed = speciesSelect.value === 'birch' ? 3.2 : 2.0;
+                const swayAmplitude = speciesSelect.value === 'windswept_pine' ? 0.04 : 0.02;
+                activeScene.rotation.z = Math.sin(time * swaySpeed) * swayAmplitude;
+                activeScene.rotation.x = Math.cos(time * swaySpeed * 0.7) * swayAmplitude * 0.5;
+            } else {
+                activeScene.rotation.z = 0;
+                activeScene.rotation.x = 0;
+            }
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+    }
+    animate();
+
+    // Handle resize
+    window.addEventListener('resize', () => {
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+  </script>
+</body>
+</html>

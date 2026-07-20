@@ -1,0 +1,33 @@
+export interface GrassSettings {
+  count: number;
+  width: number;
+  height: number;
+  baseColor: string;
+  tipColor: string;
+  baseColorPatch: string;
+  tipColorPatch: string;
+  colorNoiseScale: number;
+  windStrength: number;
+  windSpeed: number;
+  radius: number;
+  noiseScale: number;
+  noiseThreshold: number;
+  fillEmptySpaces: boolean;
+  fillerCount: number;
+  fillerSpread: number;
+  fillerAnimated: boolean;
+  windTurbulence: number;
+  bladeCurve: number;
+  propertiesLocked: boolean;
+  fillerWidth: number;
+  fillerHeight: number;
+  fillerBladeCurve: number;
+  fillerWindStrength: number;
+  fillerWindSpeed: number;
+  fillerWindTurbulence: number;
+  fillerColorNoiseScale: number;
+  fillerBaseColor: string;
+  fillerTipColor: string;
+  fillerBaseColorPatch: string;
+  fillerTipColorPatch: string;
+}

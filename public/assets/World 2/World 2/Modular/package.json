@@ -1,0 +1,13 @@
+{
+  "name": "modular-generators",
+  "private": true,
+  "workspaces": [
+    "procedural-grass-generator-v3",
+    "ghibli-trees-various",
+    "ghibli-trees-v2"
+  ],
+  "dependencies": {
+    "@esbuild/win32-x64": "^0.25.12",
+    "@tailwindcss/oxide-win32-x64-msvc": "^4.3.2"
+  }
+}
