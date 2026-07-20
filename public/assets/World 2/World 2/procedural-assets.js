@@ -254,10 +254,9 @@ function generateGhibliSummerOak(globalUniforms) {
 
   const mergedTrunkGeo = BufferGeometryUtils.mergeGeometries(trunkGeometries);
   const trunkMesh = createToonMesh(mergedTrunkGeo, 0x664c3f, 0.02, globalUniforms);
-  // Trunk does not sway much
-  trunkMesh.material.uniforms.uWindSwayStrength.value = 0.15;
+  trunkMesh.material.uniforms.uWindSwayStrength = { value: 0.15 };
   if (trunkMesh.children[0]) {
-    trunkMesh.children[0].material.uniforms.uWindSwayStrength.value = 0.15;
+    trunkMesh.children[0].material.uniforms.uWindSwayStrength = { value: 0.15 };
   }
   group.add(trunkMesh);
 
@@ -286,10 +285,9 @@ function generateGhibliSummerOak(globalUniforms) {
   overrideNormals(mergedCanopyGeo, canopyCenter);
 
   const canopyMesh = createToonMesh(mergedCanopyGeo, 0x4fa85c, 0.035, globalUniforms);
-  // Canopy sways heavily in wind
-  canopyMesh.material.uniforms.uWindSwayStrength.value = 0.9;
+  canopyMesh.material.uniforms.uWindSwayStrength = { value: 0.9 };
   if (canopyMesh.children[0]) {
-    canopyMesh.children[0].material.uniforms.uWindSwayStrength.value = 0.9;
+    canopyMesh.children[0].material.uniforms.uWindSwayStrength = { value: 0.9 };
   }
   group.add(canopyMesh);
 
@@ -349,40 +347,41 @@ function generateWindsweptPine(globalUniforms) {
 
   const mergedTrunkGeo = BufferGeometryUtils.mergeGeometries(trunkGeometries);
   const trunkMesh = createToonMesh(mergedTrunkGeo, 0x4c3c35, 0.02, globalUniforms);
-  trunkMesh.material.uniforms.uWindSwayStrength.value = 0.2;
+  trunkMesh.material.uniforms.uWindSwayStrength = { value: 0.2 };
   if (trunkMesh.children[0]) {
-    trunkMesh.children[0].material.uniforms.uWindSwayStrength.value = 0.2;
+    trunkMesh.children[0].material.uniforms.uWindSwayStrength = { value: 0.2 };
   }
   group.add(trunkMesh);
 
-  // 2. Flat horizontal foliage pads primarily on leeward (+X) side
+  // 2. Flat branch-plate layers spread along the windswept trunk path.
+  // The trunk leans toward +X, so tiers walk rightward as they climb.
   const canopyGeometries = [];
-  const pads = [
-    { pos: [2.3, 2.35, 0.35], scale: [1.7, 0.35, 1.35] },
-    { pos: [3.2, 3.15, -0.3], scale: [1.5, 0.35, 1.15] },
-    { pos: [3.6, 3.8, 0.15], scale: [1.8, 0.35, 1.5] }
-  ];
+  const TIERS = 11;
 
-  pads.forEach(p => {
-    const padGeo = new THREE.DodecahedronGeometry(0.9, 1);
-    padGeo.scale(p.scale[0], p.scale[1], p.scale[2]);
-    padGeo.translate(p.pos[0], p.pos[1], p.pos[2]);
-    canopyGeometries.push(padGeo);
-  });
+  for (let i = 0; i < TIERS; i++) {
+    const t = i / (TIERS - 1); // 0 = bottom, 1 = top
+    const x = THREE.MathUtils.lerp(0.5, 4.8, t);
+    const y = THREE.MathUtils.lerp(1.4, 4.2, t);
+    const r = THREE.MathUtils.lerp(2.8, 0.6, t); // wide at base, narrow at tip
+    const tierGeo = new THREE.SphereGeometry(r, 9, 4);
+    tierGeo.scale(1.1, 0.16, 0.9); // slightly elongated on X for windswept look
+    tierGeo.rotateY((i * 1.7) % (Math.PI * 2));
+    tierGeo.translate(x, y, 0);
+    canopyGeometries.push(tierGeo);
+  }
 
   const mergedCanopyGeo = BufferGeometryUtils.mergeGeometries(canopyGeometries);
-
-  // Apply normal-averaging outwards from overall canopy center
   mergedCanopyGeo.computeBoundingBox();
   const canopyCenter = new THREE.Vector3();
   mergedCanopyGeo.boundingBox.getCenter(canopyCenter);
   overrideNormals(mergedCanopyGeo, canopyCenter);
 
-  const canopyMesh = createToonMesh(mergedCanopyGeo, 0x2e6945, 0.035, globalUniforms);
-  canopyMesh.material.uniforms.uWindSwayStrength.value = 0.7;
+  const canopyMesh = createToonMesh(mergedCanopyGeo, 0x1e6332, 0.028, globalUniforms);
+  canopyMesh.material.uniforms.uWindSwayStrength = { value: 0.6 };
   if (canopyMesh.children[0]) {
-    canopyMesh.children[0].material.uniforms.uWindSwayStrength.value = 0.7;
+    canopyMesh.children[0].material.uniforms.uWindSwayStrength = { value: 0.6 };
   }
+  canopyMesh.castShadow = true;
   group.add(canopyMesh);
 
   return group;
@@ -496,6 +495,256 @@ function generateWizardSpire(globalUniforms) {
   return group;
 }
 
+// --- FLAGSHIP 4: TOTORO PUFFBALL TREE ---
+function generateTotoroPuffballTree(globalUniforms) {
+  const group = new THREE.Group();
+  group.name = "Totoro Puffball Tree";
+
+  const trunkGeometries = [];
+  const tBase = new THREE.CylinderGeometry(0.68, 1.0, 1.2, 8);
+  tBase.translate(0, 0.6, 0);
+  trunkGeometries.push(tBase);
+  const tMid = new THREE.CylinderGeometry(0.44, 0.68, 1.5, 8);
+  tMid.translate(0, 1.95, 0);
+  trunkGeometries.push(tMid);
+  const tTop = new THREE.CylinderGeometry(0.27, 0.44, 1.2, 8);
+  tTop.translate(0, 3.3, 0);
+  trunkGeometries.push(tTop);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    const fg = new THREE.CylinderGeometry(0.11, 0.44, 0.72, 5);
+    fg.translate(0, 0.36, 0);
+    fg.rotateX(0.52);
+    fg.rotateY(a);
+    fg.translate(Math.cos(a) * 0.62, 0, Math.sin(a) * 0.62);
+    trunkGeometries.push(fg);
+  }
+  const trunkGeo = BufferGeometryUtils.mergeGeometries(trunkGeometries);
+  const trunkMesh = createToonMesh(trunkGeo, 0x5a3f2e, 0.02, globalUniforms);
+  trunkMesh.material.uniforms.uWindSwayStrength = { value: 0.08 };
+  if (trunkMesh.children[0]) trunkMesh.children[0].material.uniforms.uWindSwayStrength = { value: 0.08 };
+  trunkMesh.castShadow = true;
+  group.add(trunkMesh);
+
+  const canopyGeometries = [];
+  [
+    [  0.0, 5.4,  0.0, 2.35],
+    [ -1.85, 4.5, 0.5, 1.75],
+    [  1.85, 4.7, -0.4, 1.8],
+    [  0.4, 4.35, 1.95, 1.6],
+    [ -0.5, 4.3, -1.9, 1.65],
+    [  0.0, 3.5,  0.0, 1.3],
+  ].forEach(([x, y, z, r]) => {
+    const geo = new THREE.DodecahedronGeometry(r, 1);
+    geo.translate(x, y, z);
+    canopyGeometries.push(geo);
+  });
+  const canopyGeo = BufferGeometryUtils.mergeGeometries(canopyGeometries);
+  canopyGeo.computeBoundingBox();
+  const cc = new THREE.Vector3();
+  canopyGeo.boundingBox.getCenter(cc);
+  overrideNormals(canopyGeo, cc);
+  const canopyMesh = createToonMesh(canopyGeo, 0x3daa55, 0.04, globalUniforms);
+  canopyMesh.material.uniforms.uWindSwayStrength = { value: 1.0 };
+  if (canopyMesh.children[0]) canopyMesh.children[0].material.uniforms.uWindSwayStrength = { value: 1.0 };
+  canopyMesh.castShadow = true;
+  group.add(canopyMesh);
+
+  return group;
+}
+
+// --- FLAGSHIP 5: ALPINE FIR ---
+// Wide flat branch-plate layers, inspired by hand-painted fir tree style.
+// Each tier is a SphereGeometry crushed thin on Y — staggered per tier to
+// break the silhouette and give that irregular, painterly edge.
+function generateAlpineFir(globalUniforms) {
+  const group = new THREE.Group();
+  group.name = "Alpine Fir";
+
+  const trunkGeo = new THREE.CylinderGeometry(0.10, 0.30, 5.5, 7);
+  trunkGeo.translate(0, 2.75, 0);
+  const trunkMesh = createToonMesh(trunkGeo, 0x3b2215, 0.015, globalUniforms);
+  trunkMesh.material.uniforms.uWindSwayStrength = { value: 0.06 };
+  if (trunkMesh.children[0]) trunkMesh.children[0].material.uniforms.uWindSwayStrength = { value: 0.06 };
+  group.add(trunkMesh);
+
+  const TIERS = 14;
+  const foliageGeometries = [];
+
+  for (let i = 0; i < TIERS; i++) {
+    const t = i / (TIERS - 1); // 0 = top, 1 = bottom
+    const y = 0.9 + t * 6.8;
+    const r = THREE.MathUtils.lerp(0.18, 3.6, t);
+    const tierGeo = new THREE.SphereGeometry(r, 10, 4);
+    tierGeo.scale(1.0, 0.15, 1.0);
+    tierGeo.rotateY((i * 1.9) % (Math.PI * 2));
+    tierGeo.translate(0, y, 0);
+    foliageGeometries.push(tierGeo);
+  }
+
+  const foliageGeo = BufferGeometryUtils.mergeGeometries(foliageGeometries);
+  foliageGeo.computeBoundingBox();
+  const fc = new THREE.Vector3();
+  foliageGeo.boundingBox.getCenter(fc);
+  overrideNormals(foliageGeo, fc);
+
+  const foliageMesh = createToonMesh(foliageGeo, 0x1e6030, 0.028, globalUniforms);
+  foliageMesh.material.uniforms.uWindSwayStrength = { value: 0.30 };
+  if (foliageMesh.children[0]) foliageMesh.children[0].material.uniforms.uWindSwayStrength = { value: 0.30 };
+  foliageMesh.castShadow = true;
+  group.add(foliageMesh);
+
+  return group;
+}
+
+// --- FLAGSHIP 6: JUNGLE PALM ---
+function generateJunglePalm(globalUniforms) {
+  const group = new THREE.Group();
+  group.name = "Jungle Palm";
+
+  const trunkGeo = new THREE.CylinderGeometry(0.12, 0.42, 7.0, 7);
+  trunkGeo.translate(0, 3.5, 0);
+  const trunkMesh = createToonMesh(trunkGeo, 0x6b5038, 0.018, globalUniforms);
+  trunkMesh.material.uniforms.uWindSwayStrength = { value: 0.25 };
+  if (trunkMesh.children[0]) trunkMesh.children[0].material.uniforms.uWindSwayStrength = { value: 0.25 };
+  trunkMesh.castShadow = true;
+  group.add(trunkMesh);
+
+  const frondGeometries = [];
+  const topY = 7.0;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const frondGeo = new THREE.SphereGeometry(0.5, 5, 3);
+    frondGeo.scale(2.6, 0.22, 0.75);
+    frondGeo.rotateY(a);
+    frondGeo.rotateZ(-0.45);
+    frondGeo.translate(Math.cos(a) * 1.65, topY + 0.2, Math.sin(a) * 1.65);
+    frondGeometries.push(frondGeo);
+  }
+  const crownGeo = new THREE.SphereGeometry(0.55, 6, 4);
+  crownGeo.translate(0, topY + 0.55, 0);
+  frondGeometries.push(crownGeo);
+  const frondGeo = BufferGeometryUtils.mergeGeometries(frondGeometries);
+  frondGeo.computeBoundingBox();
+  const frc = new THREE.Vector3();
+  frondGeo.boundingBox.getCenter(frc);
+  overrideNormals(frondGeo, frc);
+  const frondMesh = createToonMesh(frondGeo, 0x2d7d3a, 0.03, globalUniforms);
+  frondMesh.material.uniforms.uWindSwayStrength = { value: 0.9 };
+  if (frondMesh.children[0]) frondMesh.children[0].material.uniforms.uWindSwayStrength = { value: 0.9 };
+  frondMesh.castShadow = true;
+  group.add(frondMesh);
+
+  group.rotation.z = 0.12;
+  return group;
+}
+
+// --- FLAGSHIP 7: WEEPING WILLOW ---
+function generateWeepingWillow(globalUniforms) {
+  const group = new THREE.Group();
+  group.name = "Weeping Willow";
+
+  const trunkGeometries = [];
+  const trunk = new THREE.CylinderGeometry(0.22, 0.55, 5.5, 8);
+  trunk.translate(0, 2.75, 0);
+  trunkGeometries.push(trunk);
+  const bfork1 = new THREE.CylinderGeometry(0.11, 0.20, 2.5, 6);
+  bfork1.translate(0, 1.25, 0);
+  bfork1.rotateZ(0.38);
+  bfork1.translate(0.38, 4.4, 0.15);
+  trunkGeometries.push(bfork1);
+  const bfork2 = new THREE.CylinderGeometry(0.09, 0.16, 2.2, 6);
+  bfork2.translate(0, 1.1, 0);
+  bfork2.rotateZ(-0.45);
+  bfork2.translate(-0.3, 4.7, -0.1);
+  trunkGeometries.push(bfork2);
+  const trunkGeo = BufferGeometryUtils.mergeGeometries(trunkGeometries);
+  const trunkMesh = createToonMesh(trunkGeo, 0x4a3828, 0.02, globalUniforms);
+  trunkMesh.material.uniforms.uWindSwayStrength = { value: 0.12 };
+  if (trunkMesh.children[0]) trunkMesh.children[0].material.uniforms.uWindSwayStrength = { value: 0.12 };
+  trunkMesh.castShadow = true;
+  group.add(trunkMesh);
+
+  const cascadeGeometries = [];
+  [
+    { x: 0, y: 7.0, z: 0, count: 16, r: 1.0 },
+    { x: 1.3, y: 6.4, z: 0.3, count: 10, r: 0.75 },
+    { x: -1.2, y: 6.6, z: -0.2, count: 10, r: 0.72 },
+  ].forEach(cp => {
+    for (let i = 0; i < cp.count; i++) {
+      const a = (i / cp.count) * Math.PI * 2;
+      const r = cp.r * (0.6 + (i % 3) * 0.2);
+      const droop = 1.4 + (i % 4) * 0.35;
+      const wisp = new THREE.SphereGeometry(0.3, 4, 3);
+      wisp.scale(0.38, 2.1, 0.38);
+      wisp.translate(
+        cp.x + Math.cos(a) * r,
+        cp.y - droop,
+        cp.z + Math.sin(a) * r
+      );
+      cascadeGeometries.push(wisp);
+    }
+  });
+  const cascadeGeo = BufferGeometryUtils.mergeGeometries(cascadeGeometries);
+  cascadeGeo.computeBoundingBox();
+  const wc = new THREE.Vector3();
+  cascadeGeo.boundingBox.getCenter(wc);
+  overrideNormals(cascadeGeo, wc);
+  const cascadeMesh = createToonMesh(cascadeGeo, 0x58aa52, 0.025, globalUniforms);
+  cascadeMesh.material.uniforms.uWindSwayStrength = { value: 1.15 };
+  if (cascadeMesh.children[0]) cascadeMesh.children[0].material.uniforms.uWindSwayStrength = { value: 1.15 };
+  cascadeMesh.castShadow = true;
+  group.add(cascadeMesh);
+
+  return group;
+}
+
+// --- FLAGSHIP 8: GLOWING MUSHROOM ---
+function generateGlowingMushroom(globalUniforms) {
+  const group = new THREE.Group();
+  group.name = "Glowing Mushroom";
+
+  const stalkGeo = new THREE.CylinderGeometry(0.28, 0.45, 3.5, 8);
+  stalkGeo.translate(0, 1.75, 0);
+  const stalkMesh = createToonMesh(stalkGeo, 0xd4c0ae, 0.015, globalUniforms);
+  stalkMesh.material.uniforms.uWindSwayStrength = { value: 0.08 };
+  if (stalkMesh.children[0]) stalkMesh.children[0].material.uniforms.uWindSwayStrength = { value: 0.08 };
+  group.add(stalkMesh);
+
+  const veilGeo = new THREE.TorusGeometry(0.65, 0.08, 5, 14);
+  veilGeo.translate(0, 2.8, 0);
+  const veilMesh = createToonMesh(veilGeo, 0xc8b0a0, 0.01, globalUniforms);
+  veilMesh.material.uniforms.uWindSwayStrength = { value: 0.0 };
+  if (veilMesh.children[0]) veilMesh.children[0].material.uniforms.uWindSwayStrength = { value: 0.0 };
+  group.add(veilMesh);
+
+  const capGeo = new THREE.SphereGeometry(2.1, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.52);
+  capGeo.scale(1.0, 0.62, 1.0);
+  capGeo.translate(0, 3.6, 0);
+  const capMesh = createToonMesh(capGeo, 0x9233cc, 0.025, globalUniforms);
+  capMesh.material.uniforms.uWindSwayStrength = { value: 0.25 };
+  if (capMesh.children[0]) capMesh.children[0].material.uniforms.uWindSwayStrength = { value: 0.25 };
+  capMesh.castShadow = true;
+  group.add(capMesh);
+
+  const spotGeometries = [];
+  for (let i = 0; i < 14; i++) {
+    const phi = (0.1 + (i / 14) * 0.85) * Math.PI / 2;
+    const theta = (i / 14) * Math.PI * 2 * 2.618;
+    const sg = new THREE.SphereGeometry(0.1 + (i % 3) * 0.05, 4, 3);
+    sg.translate(
+      Math.sin(phi) * Math.cos(theta) * 2.1,
+      3.6 + Math.cos(phi) * 2.1 * 0.62,
+      Math.sin(phi) * Math.sin(theta) * 2.1
+    );
+    spotGeometries.push(sg);
+  }
+  const spotGeo = BufferGeometryUtils.mergeGeometries(spotGeometries);
+  group.add(new THREE.Mesh(spotGeo, new THREE.MeshBasicMaterial({ color: 0xffe040 })));
+
+  return group;
+}
+
 // --- REGISTRY DICTIONARY OF 40 ASSETS ---
 
 export const AssetRegistry = [
@@ -522,7 +771,7 @@ export const AssetRegistry = [
     id: "kapok-tree",
     name: "Kapok Tree",
     biome: "Jungle",
-    generate: (globalUniforms) => createPlaceholderAsset("Kapok Tree", "Jungle", globalUniforms)
+    generate: (globalUniforms) => generateTotoroPuffballTree(globalUniforms)
   },
   {
     id: "canopy-vine-cluster",
@@ -534,7 +783,7 @@ export const AssetRegistry = [
     id: "jungle-palm",
     name: "Jungle Palm",
     biome: "Jungle",
-    generate: (globalUniforms) => createPlaceholderAsset("Jungle Palm", "Jungle", globalUniforms)
+    generate: (globalUniforms) => generateJunglePalm(globalUniforms)
   },
   {
     id: "mossy-log",
@@ -555,7 +804,7 @@ export const AssetRegistry = [
     id: "coconut-palm",
     name: "Coconut Palm",
     biome: "Archipelago",
-    generate: (globalUniforms) => createPlaceholderAsset("Coconut Palm", "Archipelago", globalUniforms)
+    generate: (globalUniforms) => generateJunglePalm(globalUniforms)
   },
   {
     id: "coastal-shrub",
@@ -600,7 +849,7 @@ export const AssetRegistry = [
     id: "totoro-puffball-tree",
     name: "Totoro Puffball Tree",
     biome: "Ghibli Land",
-    generate: (globalUniforms) => createPlaceholderAsset("Totoro Puffball Tree", "Ghibli Land", globalUniforms)
+    generate: (globalUniforms) => generateTotoroPuffballTree(globalUniforms)
   },
   {
     id: "fluffy-meadow-shrub",
@@ -624,7 +873,7 @@ export const AssetRegistry = [
     id: "weeping-willow",
     name: "Weeping Willow",
     biome: "Ghibli Land",
-    generate: (globalUniforms) => createPlaceholderAsset("Weeping Willow", "Ghibli Land", globalUniforms)
+    generate: (globalUniforms) => generateWeepingWillow(globalUniforms)
   },
   {
     id: "mossy-boulder",
@@ -676,13 +925,13 @@ export const AssetRegistry = [
     id: "alpine-fir",
     name: "Alpine Fir",
     biome: "Mountains",
-    generate: (globalUniforms) => createPlaceholderAsset("Alpine Fir", "Mountains", globalUniforms)
+    generate: (globalUniforms) => generateAlpineFir(globalUniforms)
   },
   {
     id: "mountain-pine",
     name: "Mountain Pine",
     biome: "Mountains",
-    generate: (globalUniforms) => createPlaceholderAsset("Mountain Pine", "Mountains", globalUniforms)
+    generate: (globalUniforms) => generateAlpineFir(globalUniforms)
   },
   {
     id: "snowy-shrub",
@@ -721,7 +970,7 @@ export const AssetRegistry = [
     id: "glowing-mushroom",
     name: "Glowing Mushroom",
     biome: "Magical",
-    generate: (globalUniforms) => createPlaceholderAsset("Glowing Mushroom", "Magical", globalUniforms)
+    generate: (globalUniforms) => generateGlowingMushroom(globalUniforms)
   },
   {
     id: "crystal-cluster",
@@ -745,7 +994,7 @@ export const AssetRegistry = [
     id: "whispering-willow",
     name: "Whispering Willow",
     biome: "Magical",
-    generate: (globalUniforms) => createPlaceholderAsset("Whispering Willow", "Magical", globalUniforms)
+    generate: (globalUniforms) => generateWeepingWillow(globalUniforms)
   },
   {
     id: "star-leaf-vine",

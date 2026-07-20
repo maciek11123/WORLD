@@ -1,6 +1,7 @@
 import './style.css';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { AssetRegistry } from './procedural-assets.js';
 
 // --- Debug & On-Screen Status HUD ---
 // Create a status panel in the HTML DOM for visual diagnostics
@@ -113,6 +114,18 @@ sunLight.shadow.camera.right = d;
 sunLight.shadow.camera.top = d;
 sunLight.shadow.camera.bottom = -d;
 scene.add(sunLight);
+
+// --- Global Toon Shader Uniforms (shared across all procedural tree materials) ---
+// Update uTime each frame; all cloned materials share this reference via reconnectUniforms.
+const globalUniforms = {
+  uTime:             { value: 0 },
+  uWindEnabled:      { value: 1.0 },
+  uToonEnabled:      { value: 1.0 },
+  uLightDir:         { value: new THREE.Vector3(400, 800, 300).normalize() },
+  uLightColor:       { value: new THREE.Color(0xffecd2) },
+  uAmbientColor:     { value: new THREE.Color(0.35, 0.28, 0.42) },
+  uWindSwayStrength: { value: 0.5 },
+};
 
 // --- Visual Sky Dome ---
 const skyVertexShader = `
@@ -342,7 +355,7 @@ setStatus('terrain', 'Generated ✅', '#10b981');
 
 // Trigger loading of subsequent assets immediately using our procedural terrain mesh
 loadWater();
-loadTreesAndRocks(terrainMesh);
+generateProceduralTrees(terrainMesh);
 
 // Function to load Water
 function loadWater() {
@@ -373,125 +386,78 @@ function loadWater() {
 }
 
 
-// Function to load Trees & Rocks and scatter them procedurally using Raycasting
-function loadTreesAndRocks(terrainMesh) {
-  loader.load(
-    '/models/trees_and_rocks.glb',
-    (gltf) => {
-      const meshes = {};
-      
-      gltf.scene.traverse((child) => {
-        if (child.isMesh) {
-          const name = child.name;
-          
-          // Assign Ghibli materials
-          if (name.includes('Birch') && name.includes('Branch')) {
-            child.material = materials.birchTrunk;
-          } else if (name.includes('Birch') && name.includes('Leaves')) {
-            // Randomly mix yellow/orange and green leaves across birch trees
-            child.material = Math.random() > 0.45 ? materials.birchLeavesYellow : materials.birchLeavesGreen;
-          } else if (name.includes('Pine') && name.includes('Branch')) {
-            child.material = materials.pineTrunk;
-          } else if (name.includes('Pine') && name.includes('Leaves')) {
-            child.material = materials.pineLeaves;
-          } else if (name.includes('Rock') || name.includes('Boulder')) {
-            child.material = materials.rocks;
-          }
-          child.castShadow = true;
-          child.receiveShadow = true;
-          
-          meshes[name] = child;
-        }
+// Restores shared globalUniforms references on cloned tree groups.
+// THREE.js clone() deep-copies uniforms via UniformsUtils.clone(), breaking
+// the shared uTime/uLightDir references needed for per-frame animation.
+function reconnectUniforms(group) {
+  const keys = ['uTime', 'uWindEnabled', 'uToonEnabled', 'uLightDir', 'uLightColor', 'uAmbientColor'];
+  group.traverse(child => {
+    if (child.isMesh && child.material && child.material.uniforms) {
+      keys.forEach(k => {
+        if (k in child.material.uniforms) child.material.uniforms[k] = globalUniforms[k];
       });
-
-      const createTreeAsset = (branchName, leavesName) => {
-        const group = new THREE.Group();
-        if (meshes[branchName]) group.add(meshes[branchName].clone());
-        if (meshes[leavesName]) group.add(meshes[leavesName].clone());
-        return group;
-      };
-
-      const assetTypes = [];
-      
-      // Birch tree setups
-      if (meshes['IL3DN_Tree_Birch_01_Branch_LOD1'] && meshes['IL3DN_Tree_Birch_01_Leaves_LOD1']) {
-        assetTypes.push(createTreeAsset('IL3DN_Tree_Birch_01_Branch_LOD1', 'IL3DN_Tree_Birch_01_Leaves_LOD1'));
-      }
-      if (meshes['IL3DN_Tree_Birch_02_Branch_LOD1'] && meshes['IL3DN_Tree_Birch_02_Leaves_LOD1']) {
-        assetTypes.push(createTreeAsset('IL3DN_Tree_Birch_02_Branch_LOD1', 'IL3DN_Tree_Birch_02_Leaves_LOD1'));
-      }
-      if (meshes['IL3DN_Tree_Birch_03_Branch_LOD1'] && meshes['IL3DN_Tree_Birch_03_Leaves_LOD1']) {
-        assetTypes.push(createTreeAsset('IL3DN_Tree_Birch_03_Branch_LOD1', 'IL3DN_Tree_Birch_03_Leaves_LOD1'));
-      }
-      
-      // Pine tree setups
-      if (meshes['IL3DN_Tree_Pine_01_Branch_LOD0'] && meshes['IL3DN_Tree_Pine_01_Leaves']) {
-        assetTypes.push(createTreeAsset('IL3DN_Tree_Pine_01_Branch_LOD0', 'IL3DN_Tree_Pine_01_Leaves'));
-      }
-      if (meshes['IL3DN_Tree_Pine_02_Branch_LOD0'] && meshes['IL3DN_Tree_Pine_02_Leaves']) {
-        assetTypes.push(createTreeAsset('IL3DN_Tree_Pine_02_Branch_LOD0', 'IL3DN_Tree_Pine_02_Leaves'));
-      }
-      if (meshes['IL3DN_Tree_Pine_03_Branch_LOD0'] && meshes['IL3DN_Tree_Pine_03_Leaves']) {
-        assetTypes.push(createTreeAsset('IL3DN_Tree_Pine_03_Branch_LOD0', 'IL3DN_Tree_Pine_03_Leaves'));
-      }
-      
-      // Rock boulders
-      if (meshes['IL3DN_Rock_Boulder_01']) assetTypes.push(meshes['IL3DN_Rock_Boulder_01']);
-      if (meshes['IL3DN_Rock_Boulder_02']) assetTypes.push(meshes['IL3DN_Rock_Boulder_02']);
-      if (meshes['IL3DN_Rock_Boulder_03']) assetTypes.push(meshes['IL3DN_Rock_Boulder_03']);
-      
-      // Flowers
-      if (meshes['IL3DN_Plant_Flower_01']) assetTypes.push(meshes['IL3DN_Plant_Flower_01']);
-      if (meshes['IL3DN_Plant_Flower_02']) assetTypes.push(meshes['IL3DN_Plant_Flower_02']);
-      if (meshes['IL3DN_Plant_Flower_03']) assetTypes.push(meshes['IL3DN_Plant_Flower_03']);
-
-      if (assetTypes.length > 0 && terrainMesh) {
-        const count = 900; // Lush covering
-        for (let i = 0; i < count; i++) {
-          const randomAsset = assetTypes[Math.floor(Math.random() * assetTypes.length)];
-          const clone = randomAsset.clone();
-          
-          // Scatter across the active 7000x7000 map area
-          const x = (Math.random() - 0.5) * 7000;
-          const z = (Math.random() - 0.5) * 7000;
-          
-          // Downward raycasting to align to the procedural height map
-          raycaster.set(new THREE.Vector3(x, 2000, z), downDir);
-          const intersects = raycaster.intersectObject(terrainMesh);
-          if (intersects.length > 0) {
-            const y = intersects[0].point.y;
-            
-            const isTree = clone.isGroup;
-            const isFlower = clone.name.includes('Plant');
-            
-            // Keep heavy assets out of deep water beds
-            if (y < 70 && (isTree || clone.name.includes('Rock'))) continue;
-            
-            clone.position.set(x, y, z);
-            clone.rotation.y = Math.random() * Math.PI * 2;
-            
-            let scale = 1.0;
-            if (isTree) {
-              scale = 12 + Math.random() * 10;
-            } else if (isFlower) {
-              scale = 3 + Math.random() * 4;
-            } else {
-              scale = 8 + Math.random() * 12;
-            }
-            
-            clone.scale.set(scale, scale, scale);
-            scene.add(clone);
-          }
-        }
-      }
-      setStatus('trees', 'Loaded ✅', '#10b981');
-    },
-    undefined,
-    (err) => {
-      console.error(err);
-      setStatus('trees', 'Error ❌', '#ef4444');
     }
-  );
+  });
+}
+
+function generateProceduralTrees(terrainMesh) {
+  const POOL_ALPINE  = ['alpine-fir', 'mountain-pine'];
+  const POOL_HILLS   = ['ghibli-summer-oak', 'totoro-puffball-tree', 'weeping-willow'];
+  const POOL_COASTAL = ['windswept-pine', 'jungle-palm', 'coconut-palm'];
+  const POOL_MAGIC   = ['glowing-mushroom'];
+
+  const allIds = [...new Set([...POOL_ALPINE, ...POOL_HILLS, ...POOL_COASTAL, ...POOL_MAGIC])];
+
+  // Pre-generate one template group per tree type, then clone for each placement.
+  const templates = {};
+  allIds.forEach(id => {
+    const entry = AssetRegistry.find(a => a.id === id);
+    if (entry) {
+      try {
+        templates[id] = entry.generate(globalUniforms);
+      } catch (e) {
+        console.warn(`Procedural tree "${id}" failed to generate:`, e);
+      }
+    }
+  });
+
+  let placed = 0;
+  const target = 250;
+
+  for (let attempt = 0; attempt < target * 5 && placed < target; attempt++) {
+    const x = (Math.random() - 0.5) * 6500;
+    const z = (Math.random() - 0.5) * 6500;
+
+    raycaster.set(new THREE.Vector3(x, 2000, z), downDir);
+    const hits = raycaster.intersectObject(terrainMesh);
+    if (!hits.length) continue;
+
+    const y = hits[0].point.y;
+    if (y < 74) continue; // skip water and low beaches
+
+    const pool = Math.random() < 0.04 ? POOL_MAGIC
+               : y > 128               ? POOL_ALPINE
+               : y > 90                ? POOL_HILLS
+               :                         POOL_COASTAL;
+
+    const id = pool[Math.floor(Math.random() * pool.length)];
+    const template = templates[id];
+    if (!template) continue;
+
+    const clone = template.clone();
+    reconnectUniforms(clone);
+
+    clone.position.set(x, y, z);
+    clone.rotation.y = Math.random() * Math.PI * 2;
+
+    const baseScale = y > 128 ? 13 : 11;
+    clone.scale.setScalar(baseScale + Math.random() * 6);
+
+    scene.add(clone);
+    placed++;
+  }
+
+  setStatus('trees', `${placed} trees ✅`, '#10b981');
 }
 
 // --- Controls Setup (WASD + Mouse Drag + Scroll Zoom) ---
@@ -579,11 +545,14 @@ window.addEventListener('resize', () => {
 
 // --- Game Loop ---
 const clock = new THREE.Clock();
+let elapsedTime = 0;
 
 function animate() {
   requestAnimationFrame(animate);
 
   const delta = clock.getDelta();
+  elapsedTime += delta;
+  globalUniforms.uTime.value = elapsedTime;
   
   // Real-time FPS Calculation
   const now = performance.now();
