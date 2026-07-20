@@ -353,34 +353,35 @@ function generateWindsweptPine(globalUniforms) {
   }
   group.add(trunkMesh);
 
-  // 2. Flat horizontal foliage pads primarily on leeward (+X) side
+  // 2. Flat branch-plate layers spread along the windswept trunk path.
+  // The trunk leans toward +X, so tiers walk rightward as they climb.
   const canopyGeometries = [];
-  const pads = [
-    { pos: [2.3, 2.35, 0.35], scale: [1.7, 0.35, 1.35] },
-    { pos: [3.2, 3.15, -0.3], scale: [1.5, 0.35, 1.15] },
-    { pos: [3.6, 3.8, 0.15], scale: [1.8, 0.35, 1.5] }
-  ];
+  const TIERS = 11;
 
-  pads.forEach(p => {
-    const padGeo = new THREE.DodecahedronGeometry(0.9, 1);
-    padGeo.scale(p.scale[0], p.scale[1], p.scale[2]);
-    padGeo.translate(p.pos[0], p.pos[1], p.pos[2]);
-    canopyGeometries.push(padGeo);
-  });
+  for (let i = 0; i < TIERS; i++) {
+    const t = i / (TIERS - 1); // 0 = bottom, 1 = top
+    const x = THREE.MathUtils.lerp(0.5, 4.8, t);
+    const y = THREE.MathUtils.lerp(1.4, 4.2, t);
+    const r = THREE.MathUtils.lerp(2.8, 0.6, t); // wide at base, narrow at tip
+    const tierGeo = new THREE.SphereGeometry(r, 9, 4);
+    tierGeo.scale(1.1, 0.16, 0.9); // slightly elongated on X for windswept look
+    tierGeo.rotateY((i * 1.7) % (Math.PI * 2));
+    tierGeo.translate(x, y, 0);
+    canopyGeometries.push(tierGeo);
+  }
 
   const mergedCanopyGeo = BufferGeometryUtils.mergeGeometries(canopyGeometries);
-
-  // Apply normal-averaging outwards from overall canopy center
   mergedCanopyGeo.computeBoundingBox();
   const canopyCenter = new THREE.Vector3();
   mergedCanopyGeo.boundingBox.getCenter(canopyCenter);
   overrideNormals(mergedCanopyGeo, canopyCenter);
 
-  const canopyMesh = createToonMesh(mergedCanopyGeo, 0x2e6945, 0.035, globalUniforms);
-  canopyMesh.material.uniforms.uWindSwayStrength = { value: 0.7 };
+  const canopyMesh = createToonMesh(mergedCanopyGeo, 0x1e6332, 0.028, globalUniforms);
+  canopyMesh.material.uniforms.uWindSwayStrength = { value: 0.6 };
   if (canopyMesh.children[0]) {
-    canopyMesh.children[0].material.uniforms.uWindSwayStrength = { value: 0.7 };
+    canopyMesh.children[0].material.uniforms.uWindSwayStrength = { value: 0.6 };
   }
+  canopyMesh.castShadow = true;
   group.add(canopyMesh);
 
   return group;
@@ -553,35 +554,43 @@ function generateTotoroPuffballTree(globalUniforms) {
 }
 
 // --- FLAGSHIP 5: ALPINE FIR ---
+// Wide flat branch-plate layers, inspired by hand-painted fir tree style.
+// Each tier is a SphereGeometry crushed thin on Y — staggered per tier to
+// break the silhouette and give that irregular, painterly edge.
 function generateAlpineFir(globalUniforms) {
   const group = new THREE.Group();
   group.name = "Alpine Fir";
 
-  const trunkGeo = new THREE.CylinderGeometry(0.17, 0.42, 4.5, 7);
-  trunkGeo.translate(0, 2.25, 0);
-  const trunkMesh = createToonMesh(trunkGeo, 0x3b2215, 0.018, globalUniforms);
-  trunkMesh.material.uniforms.uWindSwayStrength = { value: 0.08 };
-  if (trunkMesh.children[0]) trunkMesh.children[0].material.uniforms.uWindSwayStrength = { value: 0.08 };
-  trunkMesh.castShadow = true;
+  const trunkGeo = new THREE.CylinderGeometry(0.10, 0.30, 5.5, 7);
+  trunkGeo.translate(0, 2.75, 0);
+  const trunkMesh = createToonMesh(trunkGeo, 0x3b2215, 0.015, globalUniforms);
+  trunkMesh.material.uniforms.uWindSwayStrength = { value: 0.06 };
+  if (trunkMesh.children[0]) trunkMesh.children[0].material.uniforms.uWindSwayStrength = { value: 0.06 };
   group.add(trunkMesh);
 
+  const TIERS = 14;
   const foliageGeometries = [];
-  [
-    [1.6, 1.95], [2.5, 1.65], [3.2, 1.38], [3.85, 1.13],
-    [4.4, 0.9],  [4.88, 0.69],[5.28, 0.5], [5.62, 0.32], [5.9, 0.16],
-  ].forEach(([y, r]) => {
-    const geo = new THREE.ConeGeometry(r, r * 1.05 + 0.28, 7);
-    geo.translate(0, y, 0);
-    foliageGeometries.push(geo);
-  });
+
+  for (let i = 0; i < TIERS; i++) {
+    const t = i / (TIERS - 1); // 0 = top, 1 = bottom
+    const y = 0.9 + t * 6.8;
+    const r = THREE.MathUtils.lerp(0.18, 3.6, t);
+    const tierGeo = new THREE.SphereGeometry(r, 10, 4);
+    tierGeo.scale(1.0, 0.15, 1.0);
+    tierGeo.rotateY((i * 1.9) % (Math.PI * 2));
+    tierGeo.translate(0, y, 0);
+    foliageGeometries.push(tierGeo);
+  }
+
   const foliageGeo = BufferGeometryUtils.mergeGeometries(foliageGeometries);
   foliageGeo.computeBoundingBox();
   const fc = new THREE.Vector3();
   foliageGeo.boundingBox.getCenter(fc);
   overrideNormals(foliageGeo, fc);
-  const foliageMesh = createToonMesh(foliageGeo, 0x1c5e30, 0.028, globalUniforms);
-  foliageMesh.material.uniforms.uWindSwayStrength = { value: 0.35 };
-  if (foliageMesh.children[0]) foliageMesh.children[0].material.uniforms.uWindSwayStrength = { value: 0.35 };
+
+  const foliageMesh = createToonMesh(foliageGeo, 0x1e6030, 0.028, globalUniforms);
+  foliageMesh.material.uniforms.uWindSwayStrength = { value: 0.30 };
+  if (foliageMesh.children[0]) foliageMesh.children[0].material.uniforms.uWindSwayStrength = { value: 0.30 };
   foliageMesh.castShadow = true;
   group.add(foliageMesh);
 
